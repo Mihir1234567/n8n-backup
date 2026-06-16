@@ -1,0 +1,359 @@
+[
+  {
+    "updatedAt": "2026-06-15T14:41:46.827Z",
+    "createdAt": "2026-06-13T18:08:28.960Z",
+    "id": "A0WpditizGYaOyvT",
+    "name": "My workflow",
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {},
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "1534b5d0-c34b-49d4-9f14-2cc42bd7fd4f",
+        "name": "When clicking ‘Execute workflow’"
+      },
+      {
+        "parameters": {
+          "url": "https://yellowpages.webindia123.com/search_pro.aspx?city=Ahmedabad&q=cafe&street=",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.4,
+        "position": [
+          224,
+          0
+        ],
+        "id": "af938eac-ccb0-4d08-9f9b-d675e3db7959",
+        "name": "HTTP Request",
+        "retryOnFail": true
+      },
+      {
+        "parameters": {
+          "jsCode": "const html = $json.body || $json.data;\n\nconst cafePattern = /<div class=sp><a id=basic href=\"([^\"]+)\" title=\"([^\"]+)\"/g;\n\nconst links = [];\nlet match;\n\nwhile ((match = cafePattern.exec(html)) !== null) {\n  links.push({\n    name: match[2].split(',')[0].trim(),\n    url: `https://yellowpages.webindia123.com${match[1]}`\n  });\n}\n\nreturn [\n  {\n    json: {\n      total: links.length,\n      cafes: links\n    }\n  }\n];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          448,
+          0
+        ],
+        "id": "54c6c05b-4e61-4792-8215-9358266cc6aa",
+        "name": "Code in JavaScript"
+      },
+      {
+        "parameters": {
+          "jsCode": "const html = $input.first().json.data;\n\nconst scriptMatch = html.match(/<script id=\"__NEXT_DATA__\" type=\"application\\/json\">([\\s\\S]*?)<\\/script>/);\nconst pageData = JSON.parse(scriptMatch[1]);\n\nconst results = pageData.props.pageProps.listData.results.data;\n\nreturn results\n  .sort((a, b) => a[36] - b[36])\n  .map((hall, index) => ({\n    json: {\n      position: index + 1,\n      name: hall[1],\n      phone: hall[15],\n      url: \"https://www.justdial.com/\" + hall[59]\n    }\n  }));"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          224
+        ],
+        "id": "d162604e-ec86-4988-a675-25eb5610bdfa",
+        "name": "justdile extractor"
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          864,
+          0
+        ],
+        "id": "936907a0-31a9-4d3c-a16f-d514d880153c",
+        "name": "Loop Over Items",
+        "alwaysOutputData": true,
+        "notesInFlow": false
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Split Out').item.json.url }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.4,
+        "position": [
+          1088,
+          16
+        ],
+        "id": "e1b97a63-ce18-405e-bdc4-f61b10bf44fe",
+        "name": "HTTP Request1",
+        "retryOnFail": true
+      },
+      {
+        "parameters": {
+          "fieldToSplitOut": "cafes",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.splitOut",
+        "typeVersion": 1,
+        "position": [
+          656,
+          0
+        ],
+        "id": "0567477b-2330-4a33-8bc8-16cd9ac3d9c2",
+        "name": "Split Out"
+      },
+      {
+        "parameters": {
+          "html": "={{ $json.data }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.markdown",
+        "typeVersion": 1,
+        "position": [
+          1296,
+          16
+        ],
+        "id": "1151c407-73da-4a6b-8488-ced950cb3a88",
+        "name": "Markdown"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.data }}",
+          "messages": {
+            "messageValues": [
+              {
+                "type": "HumanMessagePromptTemplate",
+                "message": "exrtact important info from this in a good format"
+              }
+            ]
+          },
+          "batching": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          1536,
+          16
+        ],
+        "id": "70d535da-2844-4250-a679-6da3fc764a5d",
+        "name": "Basic LLM Chain"
+      },
+      {
+        "parameters": {
+          "model": "openai/gpt-oss-120b",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+        "typeVersion": 1,
+        "position": [
+          1472,
+          176
+        ],
+        "id": "f9362667-a3f7-4d45-b763-d591ea59af45",
+        "name": "Groq Chat Model",
+        "credentials": {
+          "groqApi": {
+            "id": "5Rsr5kj53uNKWtPX",
+            "name": "Groq account"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "When clicking ‘Execute workflow’": {
+        "main": [
+          [
+            {
+              "node": "HTTP Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "HTTP Request": {
+        "main": [
+          [
+            {
+              "node": "Code in JavaScript",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code in JavaScript": {
+        "main": [
+          [
+            {
+              "node": "Split Out",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop Over Items": {
+        "main": [
+          [],
+          [
+            {
+              "node": "HTTP Request1",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "HTTP Request1": {
+        "main": [
+          [
+            {
+              "node": "Markdown",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Split Out": {
+        "main": [
+          [
+            {
+              "node": "Loop Over Items",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Markdown": {
+        "main": [
+          [
+            {
+              "node": "Basic LLM Chain",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Groq Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Basic LLM Chain",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "availableInMCP": true
+    },
+    "staticData": null,
+    "meta": {
+      "templateCredsSetupCompleted": true
+    },
+    "pinData": {},
+    "versionId": "4b503aec-e4ae-4a4d-966c-f462b2bc13a0",
+    "activeVersionId": null,
+    "triggerCount": 0,
+    "shared": [
+      {
+        "updatedAt": "2026-06-13T18:08:28.990Z",
+        "createdAt": "2026-06-13T18:08:28.990Z",
+        "role": "workflow:owner",
+        "workflowId": "A0WpditizGYaOyvT",
+        "projectId": "TVL2dxEebShxpe2Z"
+      }
+    ],
+    "activeVersion": null,
+    "tags": []
+  },
+  {
+    "updatedAt": "2026-06-16T17:49:12.156Z",
+    "createdAt": "2026-06-16T17:47:15.111Z",
+    "id": "Q59CtRAJsMfMqu0M",
+    "name": "My workflow 2",
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {},
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "46495cb6-0dfd-44f9-8c2e-cfcf4af95f72",
+        "name": "When clicking ‘Execute workflow’"
+      },
+      {
+        "parameters": {
+          "url": "http://localhost:5678/api/v1/workflows",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "X-N8N-API-KEY",
+                "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3MTJmMGM3MC0xMzU4LTQ3OTItODAyMy1hZjhhYTE3NTMyOGYiLCJpc3MiOiJuOG4iLCJhdWQiOiJwdWJsaWMtYXBpIiwianRpIjoiMzlhNjA1MTYtZDJkYi00NTUxLWE1ZDUtNjhkMWUzYTFkODMyIiwiaWF0IjoxNzgxNjMxMjYyfQ.iHyMAjHJirL1NBYugYSZ16RmevDH0lskRqs7uLuxsIg"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.4,
+        "position": [
+          208,
+          0
+        ],
+        "id": "d15029a9-5c84-4956-9bf1-105ed0096e85",
+        "name": "Get Workflows"
+      }
+    ],
+    "connections": {
+      "When clicking ‘Execute workflow’": {
+        "main": [
+          [
+            {
+              "node": "Get Workflows",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "availableInMCP": false
+    },
+    "staticData": null,
+    "meta": null,
+    "pinData": {},
+    "versionId": "99fa2a86-bf9e-46a8-baed-7e28019b24c4",
+    "activeVersionId": null,
+    "triggerCount": 0,
+    "shared": [
+      {
+        "updatedAt": "2026-06-16T17:47:15.117Z",
+        "createdAt": "2026-06-16T17:47:15.117Z",
+        "role": "workflow:owner",
+        "workflowId": "Q59CtRAJsMfMqu0M",
+        "projectId": "TVL2dxEebShxpe2Z"
+      }
+    ],
+    "activeVersion": null,
+    "tags": []
+  }
+]
